@@ -1,4 +1,6 @@
-﻿<header class="app-header">
+﻿@using Microsoft.AspNetCore.Components.Authorization
+
+<header class="app-header">
 
     <div class="header-left">
 
@@ -18,9 +20,21 @@
 
     <div class="header-right">
 
-        <div>
-            User: Engineer1
-        </div>
+        <AuthorizeView>
+
+            <Authorized>
+                <div>
+                    User: @context.User.Identity?.Name
+                </div>
+            </Authorized>
+
+            <NotAuthorized>
+                <div>
+                    Not signed in
+                </div>
+            </NotAuthorized>
+
+        </AuthorizeView>
 
         <div>
             Version: 1.0.0

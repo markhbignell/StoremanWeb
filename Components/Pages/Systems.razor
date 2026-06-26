@@ -4,10 +4,11 @@
 @using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.Components.Forms
 @using Storeman.Components.Pages.SystemsRoutines
+@using Microsoft.AspNetCore.Authorization
 
 @inject IWebHostEnvironment Environment
 @inject Storeman.Data.ApplicationDbContext Db
-
+@attribute [Authorize]
 <h3>Systems</h3>
 
 <div class="card mb-4">

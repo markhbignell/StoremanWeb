@@ -4,10 +4,7 @@
         PartTrack
     </div>
 
-    <NavLink href="/" Match="NavLinkMatch.All"
-             class="sidebar-link">
-        Dashboard
-    </NavLink>
+    <NavLink href="/" Match="NavLinkMatch.All" class="sidebar-link">Dashboard</NavLink>
 
     <NavLink href="/projects"
              class="sidebar-link">
@@ -44,4 +41,27 @@
         Settings
     </NavLink>
 
+    <AuthorizeView>
+
+        <Authorized>
+            <NavLink href="/Account/Manage">
+                Profile
+            </NavLink>
+
+            <NavLink href="/Account/Logout">
+                Logout
+            </NavLink>
+        </Authorized>
+
+        <NotAuthorized>
+            <NavLink href="/Account/Login">
+                Login
+            </NavLink>
+
+            <NavLink href="/Account/Register">
+                Register
+            </NavLink>
+        </NotAuthorized>
+
+    </AuthorizeView>
 </nav>
