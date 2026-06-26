@@ -250,6 +250,10 @@ namespace Storeman.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("CadFilePath")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<decimal>("Cost")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -295,6 +299,10 @@ namespace Storeman.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("PartNumber")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ProductSpecPath")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 

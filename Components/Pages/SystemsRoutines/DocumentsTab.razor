@@ -1,4 +1,175 @@
-﻿<h5>Documents</h5>
-<p class="text-muted">
-    Datasheets, quotes, manuals and certificates will be managed here.
-</p>
+﻿@using Storeman.Models
+@using Microsoft.AspNetCore.Components.Forms
+
+@inject Storeman.Data.ApplicationDbContext Db
+@inject IWebHostEnvironment Environment
+
+@if (!string.IsNullOrWhiteSpace(statusMessage))
+{
+    <div class="alert alert-info">
+        @statusMessage
+    </div>
+}
+
+<table class="table table-striped">
+
+    <thead>
+        <tr>
+            <th>Eng No</th>
+            <th>Description</th>
+            <th>Datasheet</th>
+            <th>Product Spec</th>
+            <th>CAD File</th>
+        </tr>
+    </thead>
+
+    <tbody>
+
+        @foreach (var nodeComponent in NodeComponents)
+        {
+            var component = nodeComponent.Component;
+
+            if (component == null)
+                continue;
+
+            <tr>
+
+                <td>@component.EngineeringPartNumber</td>
+
+                <td>@component.Description</td>
+
+                <td>
+
+                    <InputFile OnChange="e => UploadDatasheet(e, component.Id)" />
+
+                    @if (!string.IsNullOrWhiteSpace(component.DatasheetPath))
+                    {
+                        <a class="btn btn-sm btn-outline-primary mt-1"
+                           href="@component.DatasheetPath"
+                           target="_blank">
+                            Open
+                        </a>
+                    }
+
+                </td>
+
+                <td>
+
+                    <InputFile OnChange="e => UploadProductSpec(e, component.Id)" />
+
+                    @if (!string.IsNullOrWhiteSpace(component.ProductSpecPath))
+                    {
+                        <a class="btn btn-sm btn-outline-primary mt-1"
+                           href="@component.ProductSpecPath"
+                           target="_blank">
+                            Open
+                        </a>
+                    }
+
+                </td>
+
+                <td>
+
+                    <InputFile OnChange="e => UploadCadFile(e, component.Id)" />
+
+                    @if (!string.IsNullOrWhiteSpace(component.CadFilePath))
+                    {
+                        <a class="btn btn-sm btn-outline-primary mt-1"
+                           href="@component.CadFilePath"
+                           target="_blank">
+                            Download
+                        </a>
+                    }
+
+                </td>
+
+            </tr>
+        }
+
+    </tbody>
+
+</table>
+
+@code {
+    private string statusMessage = "";
+    [Parameter]
+    public List<SystemNodeComponent> NodeComponents { get; set; } = new();
+
+    private async Task UploadDatasheet(InputFileChangeEventArgs e, int componentId)
+    {
+        await UploadComponentFile(e, componentId, "datasheets",
+            (component, path) => component.DatasheetPath = path);
+    }
+
+    private async Task UploadProductSpec(InputFileChangeEventArgs e, int componentId)
+    {
+        await UploadComponentFile(e, componentId, "product-specs",
+            (component, path) => component.ProductSpecPath = path);
+    }
+
+    private async Task UploadCadFile(InputFileChangeEventArgs e, int componentId)
+    {
+        var file = e.File;
+
+        if (file == null)
+            return;
+
+        if (!file.Name.EndsWith(".zip",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            statusMessage = "CAD files must be uploaded as ZIP files.";
+            return;
+        }
+
+        await UploadComponentFile(
+            e,
+            componentId,
+            "cad",
+            (component, path) => component.CadFilePath = path);
+    }
+
+    private async Task UploadComponentFile(
+        InputFileChangeEventArgs e,
+        int componentId,
+        string folderName,
+        Action<Component, string> setPath)
+    {
+        var file = e.File;
+
+        if (file == null)
+            return;
+
+        var uploadsFolder = Path.Combine(
+            Environment.WebRootPath,
+            "uploads",
+            folderName);
+
+        Directory.CreateDirectory(uploadsFolder);
+
+        var safeFileName =
+            $"{componentId}_{DateTime.Now:yyyyMMddHHmmss}_{Path.GetFileName(file.Name)}";
+
+        var filePath = Path.Combine(uploadsFolder, safeFileName);
+
+        await using var stream = File.Create(filePath);
+
+        await file.OpenReadStream(50 * 1024 * 1024).CopyToAsync(stream);
+
+        var component = Db.Components.FirstOrDefault(c => c.Id == componentId);
+
+        if (component == null)
+            return;
+
+        var webPath = $"/uploads/{folderName}/{safeFileName}";
+
+        setPath(component, webPath);
+
+        Db.SaveChanges();
+    }
+
+
+
+
+
+
+}
