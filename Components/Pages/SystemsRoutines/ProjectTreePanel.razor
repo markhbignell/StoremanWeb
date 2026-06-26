@@ -1,0 +1,64 @@
+﻿@using Storeman.Models
+
+<div class="col-md-4">
+
+    <div class="card">
+
+        <div class="card-header">
+            Project Structure
+        </div>
+
+        <div class="card-body">
+
+            <ul>
+
+                <li>
+
+                    <span class="tree-node @(SelectedNodeId == RootSystem.Id ? "selected-node" : "")"
+                          @onclick="() => SelectNode(RootSystem.Id)">
+
+                        System
+
+                    </span>
+
+                    <ul>
+
+                        @foreach (var node in TreeNodes)
+                        {
+                            <SystemTreeNode Node="node"
+                                            SelectedNodeId="SelectedNodeId"
+                                            OnNodeSelected="OnNodeSelected" />
+                        }
+
+                    </ul>
+
+                </li>
+
+            </ul>
+
+        </div>
+
+    </div>
+
+</div>
+
+@code {
+
+    [Parameter]
+    public SystemNode RootSystem { get; set; } = null!;
+
+    [Parameter]
+    public List<SystemNode> TreeNodes { get; set; } = new();
+
+    [Parameter]
+    public int SelectedNodeId { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnNodeSelected { get; set; }
+
+    private async Task SelectNode(int nodeId)
+    {
+        await OnNodeSelected.InvokeAsync(nodeId);
+    }
+
+}

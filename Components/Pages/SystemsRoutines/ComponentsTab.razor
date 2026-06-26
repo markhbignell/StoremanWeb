@@ -1,0 +1,166 @@
+﻿@using Storeman.Models
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>Eng No</th>
+            <th>Description</th>
+            <th>Qty</th>
+            <th>Cost</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        @foreach (var nodeComponent in NodeComponents)
+        {
+            <tr>
+                <td>@nodeComponent.Component?.EngineeringPartNumber</td>
+                <td>@nodeComponent.Component?.Description</td>
+
+                <td style="width:120px;">
+                    <input type="number"
+                           class="form-control form-control-sm"
+                           value="@nodeComponent.Quantity"
+                           @onchange="e => OnUpdateQuantity.InvokeAsync((nodeComponent.Id, e.Value))" />
+                </td>
+
+                <td style="width:140px;">
+                    <input type="number"
+                           step="0.01"
+                           class="form-control form-control-sm"
+                           value="@nodeComponent.CostAtUse"
+                           @onchange="e => OnUpdateCost.InvokeAsync((nodeComponent.Id, e.Value))" />
+                </td>
+
+                <td>
+                    <button class="btn btn-sm btn-warning me-2"
+                            @onclick="() => OnEditComponent.InvokeAsync(nodeComponent.Component!)">
+                        Edit
+                    </button>
+
+                    <button class="btn btn-sm btn-danger"
+                            @onclick="() => OnRemoveComponent.InvokeAsync(nodeComponent.Id)">
+                        Remove
+                    </button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<div class="text-end mb-3">
+    <strong>
+        Node Total:
+        @NodeComponents.Sum(c => c.CostAtUse * c.Quantity).ToString("C")
+    </strong>
+</div>
+
+<hr />
+
+<h5>Use Existing Component</h5>
+
+<div class="mb-3">
+    <label class="form-label">Component</label>
+
+    <select class="form-select" @bind="SelectedExistingComponentId">
+        <option value="0">Select Component</option>
+
+        @foreach (var component in AvailableComponents)
+        {
+            <option value="@component.Id">
+                @component.EngineeringPartNumber - @component.Description
+            </option>
+        }
+    </select>
+</div>
+
+<div class="mb-3">
+    <label class="form-label">Quantity</label>
+
+    <input type="number"
+           class="form-control"
+           @bind="ExistingComponentQuantity" />
+</div>
+
+<button class="btn btn-success"
+        @onclick="AddExisting">
+    Add Existing Component
+</button>
+
+<hr />
+
+<h5>Add New Component</h5>
+
+<div class="mb-3">
+    <label class="form-label">Engineering Number</label>
+
+    <input class="form-control"
+           value="@NextEngineeringPartNumber"
+           readonly />
+</div>
+
+<div class="mb-3">
+    <label class="form-label">Description</label>
+
+    <input class="form-control"
+           @bind="NewComponent.Description" />
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <label class="form-label">Quantity</label>
+
+        <input type="number"
+               class="form-control"
+               @bind="NewComponentQuantity" />
+    </div>
+
+    <div class="col-md-6">
+        <label class="form-label">Cost</label>
+
+        <input type="number"
+               step="0.01"
+               class="form-control"
+               @bind="NewComponent.Cost" />
+    </div>
+</div>
+
+<div class="mt-3">
+    <button class="btn btn-primary"
+            @onclick="AddNew">
+        Add Component
+    </button>
+</div>
+
+@code {
+    [Parameter] public List<SystemNodeComponent> NodeComponents { get; set; } = new();
+    [Parameter] public List<Component> AvailableComponents { get; set; } = new();
+    [Parameter] public Component NewComponent { get; set; } = new();
+
+    [Parameter] public int NewComponentQuantity { get; set; } = 1;
+    [Parameter] public int SelectedExistingComponentId { get; set; }
+    [Parameter] public int ExistingComponentQuantity { get; set; } = 1;
+
+    [Parameter] public string NextEngineeringPartNumber { get; set; } = "";
+
+    [Parameter] public EventCallback<(int Id, object? Value)> OnUpdateQuantity { get; set; }
+    [Parameter] public EventCallback<(int Id, object? Value)> OnUpdateCost { get; set; }
+    [Parameter] public EventCallback<Component> OnEditComponent { get; set; }
+    [Parameter] public EventCallback<int> OnRemoveComponent { get; set; }
+
+    [Parameter] public EventCallback<(int ComponentId, int Quantity)> OnAddExistingComponent { get; set; }
+    [Parameter] public EventCallback<(Component Component, int Quantity)> OnAddNewComponent { get; set; }
+
+    private async Task AddExisting()
+    {
+        await OnAddExistingComponent.InvokeAsync(
+            (SelectedExistingComponentId, ExistingComponentQuantity));
+    }
+
+    private async Task AddNew()
+    {
+        await OnAddNewComponent.InvokeAsync(
+            (NewComponent, NewComponentQuantity));
+    }
+}

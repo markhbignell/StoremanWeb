@@ -1,0 +1,123 @@
+﻿<div class="row mb-3">
+    <!-- Project Selection -->
+
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header">
+                Project
+            </div>
+            <div class="card-body">
+
+                <strong>Project:</strong>
+                @ProjectName
+
+                <br />
+
+                <strong>Number:</strong>
+                @ProjectNumber
+
+                <br />
+
+                <strong>Project Total:</strong>
+                @ProjectTotal.ToString("C")
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Selected Node -->
+    <div class="col-md-8">
+        <div class="card h-100">
+            <div class="card-header">
+                Selected Node
+            </div>
+
+            <div class="card-body">
+
+                <p>
+                    Selected node:
+                    <strong>@SelectedNodeName</strong>
+                </p>
+
+                <div class="row">
+                    <div class="col-md-6">
+
+                        <label class="form-label">
+                            Sub-System Name
+                        </label>
+
+                        <input class="form-control"
+                               @bind="SubsystemName" />
+
+                    </div>
+                </div>
+
+                <div class="mt-3">
+
+                    <button class="btn btn-primary me-2"
+                            @onclick="AddSubSystemClicked">
+
+                        Add Sub-System
+
+                    </button>
+
+                    <button class="btn btn-warning me-2"
+                            @onclick="RenameNodeClicked">
+
+                        Rename Selected Node
+
+                    </button>
+
+                    <button class="btn btn-danger"
+                            @onclick="DeleteNodeClicked">
+
+                        Delete Selected Node
+
+                    </button>
+
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(StatusMessage))
+                {
+                    <div class="alert alert-info mt-3">
+                        @StatusMessage
+                    </div>
+                }
+
+            </div>
+
+        </div>
+    </div>
+</div>
+@code {
+
+    [Parameter] public string ProjectName { get; set; } = "";
+    [Parameter] public string ProjectNumber { get; set; } = "";
+    [Parameter] public decimal ProjectTotal { get; set; }
+
+    [Parameter] public string SelectedNodeName { get; set; } = "";
+
+    [Parameter] public string SubsystemName { get; set; } = "";
+    [Parameter] public EventCallback<string> SubsystemNameChanged { get; set; }
+
+    [Parameter] public string StatusMessage { get; set; } = "";
+
+    [Parameter] public EventCallback OnAddSubSystem { get; set; }
+    [Parameter] public EventCallback OnRenameNode { get; set; }
+    [Parameter] public EventCallback OnDeleteNode { get; set; }
+
+    private async Task AddSubSystemClicked()
+    {
+        await OnAddSubSystem.InvokeAsync();
+    }
+
+    private async Task RenameNodeClicked()
+    {
+        await OnRenameNode.InvokeAsync();
+    }
+
+    private async Task DeleteNodeClicked()
+    {
+        await OnDeleteNode.InvokeAsync();
+    }
+}

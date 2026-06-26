@@ -1,0 +1,237 @@
+﻿@page "/projects"
+
+@using Storeman.Models
+@using Microsoft.EntityFrameworkCore
+
+@inject Storeman.Data.ApplicationDbContext Db
+
+<h3>Projects</h3>
+
+<div class="card mb-4">
+    <div class="card-header">
+        @(isEditing ? "Edit Project" : "Add Project")
+    </div>
+
+    <div class="card-body">
+
+        <div class="mb-3">
+            <label class="form-label">Project Number</label>
+
+            <input class="form-control"
+                   @bind="newProject.ProjectNumber"
+                   placeholder="e.g. 7465" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Project Name</label>
+
+            <input class="form-control"
+                   @bind="newProject.Name" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Customer</label>
+
+            <select class="form-select"
+                    @bind="newProject.CustomerId">
+
+                <option value="0">Select Customer</option>
+
+                @foreach (var customer in customers)
+                {
+                    <option value="@customer.Id">
+                        @customer.CompanyName
+                    </option>
+                }
+
+            </select>
+        </div>
+
+        <button class="btn btn-primary"
+                @onclick="SaveProject">
+
+            @(isEditing ? "Update Project" : "Add Project")
+
+        </button>
+
+        @if (isEditing)
+        {
+            <button class="btn btn-secondary ms-2"
+                    @onclick="CancelEdit">
+
+                Cancel
+
+            </button>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(statusMessage))
+        {
+            <div class="alert alert-info mt-3">
+                @statusMessage
+            </div>
+        }
+
+    </div>
+</div>
+
+<div class="card">
+
+    <div class="card-header">
+        Projects
+    </div>
+
+    <div class="card-body">
+
+        <table class="table table-striped">
+
+            <thead>
+                <tr>
+                    <th>Number</th>
+                    <th>Project</th>
+                    <th>Customer</th>
+                    <th>Current Cost</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                @foreach (var project in projects)
+                {
+                    <tr>
+                        <td>@project.ProjectNumber</td>
+                        <td>@project.Name</td>
+                        <td>@(customers.FirstOrDefault(c => c.Id == project.CustomerId)?.CompanyName)</td>
+                        <td>@project.CurrentCost.ToString("C")</td>
+                        <td>
+                            <button class="btn btn-sm btn-warning me-2"
+                                    @onclick="() => EditProject(project)">
+                                Edit
+                            </button>
+                        </td>
+                    </tr>
+                }
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+@code {
+
+    private List<Project> projects = new();
+    private List<Contact> customers = new();
+
+    private Project newProject = new();
+
+    private bool isEditing = false;
+    private int editingProjectId = 0;
+
+    private string statusMessage = "";
+
+    protected override void OnInitialized()
+    {
+        LoadData();
+    }
+
+    private void LoadData()
+    {
+        customers = Db.Contacts
+                      .Where(c => c.IsCustomer)
+                      .OrderBy(c => c.CompanyName)
+                      .ToList();
+
+        projects = Db.Projects
+             .Include(p => p.Customer)
+             .OrderBy(p => p.ProjectNumber)
+             .ToList();
+    }
+
+    private void SaveProject()
+    {
+        if (string.IsNullOrWhiteSpace(newProject.ProjectNumber) ||
+            string.IsNullOrWhiteSpace(newProject.Name) ||
+            newProject.CustomerId == 0)
+        {
+            statusMessage =
+                "Please enter project number, name and customer.";
+
+            return;
+        }
+
+        bool duplicate = Db.Projects.Any(p =>
+            p.ProjectNumber == newProject.ProjectNumber &&
+            p.Id != editingProjectId);
+
+        if (duplicate)
+        {
+            statusMessage = "That project number already exists.";
+            return;
+        }
+
+        if (isEditing)
+        {
+            var project = Db.Projects
+                            .FirstOrDefault(p => p.Id == editingProjectId);
+
+            if (project == null)
+                return;
+
+            project.ProjectNumber = newProject.ProjectNumber;
+            project.Name = newProject.Name;
+            project.CustomerId = newProject.CustomerId;
+
+            Db.SaveChanges();
+
+            statusMessage = "Project updated.";
+        }
+        else
+        {
+            Db.Projects.Add(newProject);
+            Db.SaveChanges();
+
+            var rootSystem = new SystemNode
+            {
+                Name = "System",
+                ProjectId = newProject.Id,
+                ParentId = null
+            };
+
+            Db.SystemNodes.Add(rootSystem);
+            Db.SaveChanges();
+
+            statusMessage = "Project added.";
+        }
+
+        CancelEdit();
+
+        LoadData();
+    }
+
+    private void EditProject(Project project)
+    {
+        isEditing = true;
+        editingProjectId = project.Id;
+
+        newProject = new Project
+        {
+            Id = project.Id,
+            ProjectNumber = project.ProjectNumber,
+            Name = project.Name,
+            CustomerId = project.CustomerId,
+            CurrentCost = project.CurrentCost
+        };
+
+        statusMessage = "Editing project.";
+    }
+
+    private void CancelEdit()
+    {
+        isEditing = false;
+        editingProjectId = 0;
+        newProject = new Project();
+    }
+}
