@@ -1,9 +1,15 @@
 ﻿@inherits LayoutComponentBase
 
-@Body
+<div class="page">
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+    <Sidebar />
+
+    <main class="main-content">
+
+        <AppHeader />
+
+        @Body
+
+    </main>
+
 </div>

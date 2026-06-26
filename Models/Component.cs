@@ -25,5 +25,6 @@
         public string ProductSpecPath { get; set; } = string.Empty;
 
         public string CadFilePath { get; set; } = string.Empty;
+        public string ImagePath { get; set; } = string.Empty;
     }
 }
