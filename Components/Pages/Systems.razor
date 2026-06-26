@@ -1,0 +1,600 @@
+﻿@page "/systems"
+
+@using Storeman.Models
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.Forms
+@using Storeman.Components.Pages.SystemsRoutines
+
+@inject IWebHostEnvironment Environment
+@inject Storeman.Data.ApplicationDbContext Db
+
+<h3>Systems</h3>
+
+<div class="card mb-4">
+    <div class="card-header">Select Project</div>
+    <div class="card-body">
+        <select class="form-select"
+                @bind="selectedProjectId"
+                @bind:after="LoadProject">
+            <option value="0">Select Project</option>
+            @foreach (var project in projects)
+            {
+                <option value="@project.Id">@project.Name</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (selectedProjectId > 0 && rootSystem != null)
+{
+    <!-- Sytem header components -->
+    <SystemHeader ProjectName="@projects.FirstOrDefault(p => p.Id == selectedProjectId)?.Name"
+                  ProjectNumber="@projects.FirstOrDefault(p => p.Id == selectedProjectId)?.ProjectNumber"
+                  ProjectTotal="@GetProjectTotal()"
+                  SelectedNodeName="@selectedNodeName"
+                  SubsystemName="@newSubsystemName"
+                  SubsystemNameChanged="@(value => newSubsystemName = value)"
+                  StatusMessage="@statusMessage"
+                  OnAddSubSystem="AddSubSystem"
+                  OnRenameNode="RenameNode"
+                  OnDeleteNode="DeleteNode" />
+
+    <!-- Tree and Components -->
+
+    <div class="row">
+
+        <!-- LEFT SIDE -->
+
+        <ProjectTreePanel RootSystem="rootSystem!"
+                          TreeNodes="treeNodes"
+                          SelectedNodeId="selectedNodeId"
+                          OnNodeSelected="NodeSelected" />
+
+        <!-- RIGHT SIDE -->
+
+        <div class="col-md-8">
+
+            <div class="card">
+
+                <div class="card-header">
+                    Components for: @selectedNodeName
+                </div>
+
+
+                <div class="card-body">
+
+                    <ul class="nav nav-tabs mb-3">
+                        <li class="nav-item">
+                            <button class="nav-link @(activeTab == "Components" ? "active" : "")"
+                                    @onclick='() => activeTab = "Components"'>
+                                Components
+                            </button>
+                        </li>
+
+                        <li class="nav-item">
+                            <button class="nav-link @(activeTab == "Purchasing" ? "active" : "")"
+                                    @onclick='() => activeTab = "Purchasing"'>
+                                Purchasing
+                            </button>
+                        </li>
+
+                        <li class="nav-item">
+                            <button class="nav-link @(activeTab == "Deliveries" ? "active" : "")"
+                                    @onclick='() => activeTab = "Deliveries"'>
+                                Deliveries
+                            </button>
+                        </li>
+
+                        <li class="nav-item">
+                            <button class="nav-link @(activeTab == "Documents" ? "active" : "")"
+                                    @onclick='() => activeTab = "Documents"'>
+                                Documents
+                            </button>
+                        </li>
+                    </ul>
+                    @if (activeTab == "Components")
+                    {
+                        <ComponentsTab NodeComponents="nodeComponents"
+                                       AvailableComponents="availableComponents"
+                                       NewComponent="newComponent"
+                                       NewComponentQuantity="newComponentQuantity"
+                                       SelectedExistingComponentId="selectedExistingComponentId"
+                                       ExistingComponentQuantity="existingComponentQuantity"
+                                       NextEngineeringPartNumber="@GenerateEngineeringPartNumber()"
+                                       OnUpdateQuantity="@(args => UpdateComponentQuantity(args.Id, args.Value))"
+                                       OnUpdateCost="@(args => UpdateComponentCost(args.Id, args.Value))"
+                                       OnEditComponent="ShowEditComponentModal"
+                                       OnRemoveComponent="ConfirmRemoveComponent"
+                                       OnAddExistingComponent="AddExistingComponentFromTab"
+                                       OnAddNewComponent="AddNewComponentFromTab" />
+                    }
+                    
+                    else if (activeTab == "Purchasing")
+                    {
+                        <PurchasingTab SelectedProjectId="selectedProjectId" />
+                    }
+                    else if (activeTab == "Deliveries")
+                    {
+                        <DeliveriesTab />
+                    }
+                    else if (activeTab == "Documents")
+                    {
+                        <DocumentsTab />
+                    }
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+}
+@if (showComponentModal)
+{
+    <EditComponentModel Show="showComponentModal"
+                        EditingComponent="editingComponent"
+                        OnSave="SaveComponentChanges"
+                        OnCancel="CancelComponentEdit" />
+}
+@code {
+    private List<Project> projects = new();
+    private List<SystemNode> treeNodes = new();
+
+    private SystemNode? rootSystem;
+    private string activeTab = "Components";
+    private int selectedProjectId;
+    private int selectedNodeId;
+
+    private string selectedNodeName = "System";
+    private string newSubsystemName = "";
+    private string statusMessage = "";
+    private List<SystemNodeComponent> nodeComponents = new();
+    private Component newComponent = new();
+    private int newComponentQuantity = 1;
+    private List<Component> availableComponents = new();
+    private int selectedExistingComponentId;
+    private int existingComponentQuantity = 1;
+    private bool showDeleteComponentConfirmation;
+    private int componentToDeleteId;
+    private bool showComponentModal = false;
+    private Component editingComponent = new();
+ 
+    protected override void OnInitialized()
+    {
+        projects = Db.Projects
+                     .OrderBy(p => p.Name)
+                     .ToList();
+        availableComponents = Db.Components
+                                .OrderBy(c => c.EngineeringPartNumber)
+                                .ToList();
+    }
+
+    private void LoadProject()
+    {
+        rootSystem = Db.SystemNodes
+                       .FirstOrDefault(s =>
+                           s.ProjectId == selectedProjectId &&
+                           s.ParentId == null);
+
+        if (rootSystem == null)
+            return;
+
+        selectedNodeId = rootSystem.Id;
+        selectedNodeName = rootSystem.Name;
+
+        treeNodes = LoadChildren(rootSystem.Id);
+        LoadComponents();
+    }
+
+    private List<SystemNode> LoadChildren(int parentId)
+    {
+        var nodes = Db.SystemNodes
+                      .Where(s => s.ParentId == parentId)
+                      .OrderBy(s => s.Name)
+                      .ToList();
+
+        foreach (var node in nodes)
+        {
+            node.Children = LoadChildren(node.Id);
+        }
+
+        return nodes;
+    }
+
+    private void AddSubSystem()
+    {
+        if (rootSystem == null || string.IsNullOrWhiteSpace(newSubsystemName))
+            return;
+
+        var system = new SystemNode
+        {
+            Name = newSubsystemName,
+            ProjectId = selectedProjectId,
+            ParentId = selectedNodeId == 0 ? rootSystem.Id : selectedNodeId
+        };
+
+        Db.SystemNodes.Add(system);
+        Db.SaveChanges();
+
+        newSubsystemName = "";
+        LoadProject();
+    }
+
+
+    private Task NodeSelected(int nodeId)
+    {
+        selectedNodeId = nodeId;
+
+        var selectedNode = Db.SystemNodes.FirstOrDefault(s => s.Id == nodeId);
+        
+        selectedNodeName = selectedNode?.Name ?? "System";
+
+        LoadComponents();
+
+        return Task.CompletedTask;
+    }
+    private void LoadComponents()
+    {
+        nodeComponents = Db.SystemNodeComponents
+                           .Include(nc => nc.Component)
+                           .Where(nc => nc.SystemNodeId == selectedNodeId)
+                           .OrderBy(nc => nc.Component!.EngineeringPartNumber)
+                           .ToList();
+    }
+    private void RenameNode()
+    {
+        if (selectedNodeId == 0 || rootSystem == null)
+            return;
+
+        if (selectedNodeId == rootSystem.Id)
+        {
+            statusMessage = "The root System node cannot be renamed.";
+            return;
+        }
+
+        var node = Db.SystemNodes
+                     .FirstOrDefault(s => s.Id == selectedNodeId);
+
+        if (node == null)
+            return;
+
+        if (string.IsNullOrWhiteSpace(newSubsystemName))
+        {
+            statusMessage = "Enter a new name in the Sub-System Name box.";
+            return;
+        }
+
+        node.Name = newSubsystemName;
+
+        Db.SaveChanges();
+
+        statusMessage = "Node renamed.";
+
+        newSubsystemName = "";
+
+        LoadProject();
+    }
+
+    private void DeleteNode()
+    {
+        if (selectedNodeId == 0 || rootSystem == null)
+            return;
+
+        if (selectedNodeId == rootSystem.Id)
+        {
+            statusMessage = "The root System node cannot be deleted.";
+            return;
+        }
+
+        bool hasChildren = Db.SystemNodes
+                             .Any(s => s.ParentId == selectedNodeId);
+
+        if (hasChildren)
+        {
+            statusMessage =
+                "Cannot delete node because it contains sub-systems.";
+            return;
+        }
+
+        bool hasComponents = Db.SystemNodeComponents
+    .Any(nc => nc.SystemNodeId == selectedNodeId);
+
+        if (hasComponents)
+        {
+            statusMessage =
+                "Cannot delete node because components are attached.";
+            return;
+        }
+
+        var node = Db.SystemNodes
+                     .FirstOrDefault(s => s.Id == selectedNodeId);
+
+        if (node == null)
+            return;
+
+        Db.SystemNodes.Remove(node);
+        Db.SaveChanges();
+
+        selectedNodeId = rootSystem.Id;
+        selectedNodeName = rootSystem.Name;
+
+        statusMessage = "Node deleted.";
+
+        LoadProject();
+    }
+    private string GenerateEngineeringPartNumber()
+    {
+        var project = Db.Projects
+                        .First(p => p.Id == selectedProjectId);
+
+        var highest = Db.Components
+                        .Where(c => c.EngineeringPartNumber
+                            .StartsWith(project.ProjectNumber + "-"))
+                        .Select(c => c.EngineeringPartNumber)
+                        .ToList();
+
+        int next = 1;
+
+        if (highest.Any())
+        {
+            next = highest
+                .Select(p => int.Parse(p.Split('-')[1]))
+                .Max() + 1;
+        }
+
+        return $"{project.ProjectNumber}-{next:0000}";
+    }
+    private void AddComponent()
+    {
+        if (selectedNodeId == 0 ||
+            string.IsNullOrWhiteSpace(newComponent.Description))
+            return;
+
+        newComponent.EngineeringPartNumber =
+            GenerateEngineeringPartNumber();
+
+        Db.Components.Add(newComponent);
+        Db.SaveChanges();
+
+        var link = new SystemNodeComponent
+        {
+            SystemNodeId = selectedNodeId,
+            ComponentId = newComponent.Id,
+            Quantity = newComponentQuantity,
+            CostAtUse = newComponent.Cost
+        };
+
+        Db.SystemNodeComponents.Add(link);
+        Db.SaveChanges();
+
+        newComponent = new Component();
+        newComponentQuantity = 1;
+
+        LoadComponents();
+    }
+    private void AddExistingComponent()
+    {
+        if (selectedExistingComponentId == 0 ||
+            selectedNodeId == 0)
+            return;
+
+        bool alreadyExists =
+            Db.SystemNodeComponents.Any(x =>
+                x.SystemNodeId == selectedNodeId &&
+                x.ComponentId == selectedExistingComponentId);
+
+        if (alreadyExists)
+        {
+            statusMessage =
+                "This component already exists in the selected subsystem.";
+            return;
+        }
+
+        var component = Db.Components
+                          .FirstOrDefault(c => c.Id == selectedExistingComponentId);
+
+        if (component == null)
+            return;
+
+        var link = new SystemNodeComponent
+        {
+            SystemNodeId = selectedNodeId,
+            ComponentId = selectedExistingComponentId,
+            Quantity = existingComponentQuantity,
+            CostAtUse = component.Cost
+        };
+
+        Db.SystemNodeComponents.Add(link);
+        Db.SaveChanges();
+
+        statusMessage = "Existing component added.";
+
+        selectedExistingComponentId = 0;
+        existingComponentQuantity = 1;
+
+        LoadComponents();
+    }
+    private void RemoveComponentFromSubsystem(int nodeComponentId)
+    {
+        var link = Db.SystemNodeComponents
+                     .FirstOrDefault(nc => nc.Id == nodeComponentId);
+
+        if (link == null)
+            return;
+
+        Db.SystemNodeComponents.Remove(link);
+        Db.SaveChanges();
+
+        statusMessage = "Component removed from subsystem.";
+
+        LoadComponents();
+    }
+    private void ConfirmRemoveComponent(int nodeComponentId)
+    {
+        componentToDeleteId = nodeComponentId;
+        showDeleteComponentConfirmation = true;
+    }
+    private void UpdateComponentQuantity(int nodeComponentId, object? value)
+    {
+        if (!int.TryParse(value?.ToString(), out int quantity))
+            return;
+
+        if (quantity < 1)
+            quantity = 1;
+
+        var link = Db.SystemNodeComponents
+                     .FirstOrDefault(nc => nc.Id == nodeComponentId);
+
+        if (link == null)
+            return;
+
+        link.Quantity = quantity;
+
+        Db.SaveChanges();
+
+        statusMessage = "Quantity updated.";
+
+        LoadComponents();
+    }
+    private void UpdateComponentCost(int nodeComponentId, object? value)
+    {
+        if (!decimal.TryParse(value?.ToString(), out decimal cost))
+            return;
+
+        if (cost < 0)
+            cost = 0;
+
+        var link = Db.SystemNodeComponents
+                     .FirstOrDefault(nc => nc.Id == nodeComponentId);
+
+        if (link == null)
+            return;
+
+        link.CostAtUse = cost;
+
+        Db.SaveChanges();
+
+        statusMessage = "Cost updated.";
+
+        LoadComponents();
+    }
+    private decimal GetProjectTotal()
+    {
+        return Db.SystemNodeComponents
+                 .Include(nc => nc.SystemNode)
+                 .Where(nc => nc.SystemNode!.ProjectId == selectedProjectId)
+                 .Sum(nc => nc.CostAtUse * nc.Quantity);
+    }
+    private void ShowEditComponentModal(Component component)
+    {
+        editingComponent = new Component
+        {
+            Id = component.Id,
+            EngineeringPartNumber = component.EngineeringPartNumber,
+            Description = component.Description,
+            Manufacturer = component.Manufacturer,
+            ManufacturerPartNumber = component.ManufacturerPartNumber,
+            SupplierPartNumber = component.SupplierPartNumber,
+            Cost = component.Cost,
+            Notes = component.Notes
+        };
+
+        showComponentModal = true;
+    }
+
+    private void SaveComponentChanges()
+    {
+        var component = Db.Components
+                          .FirstOrDefault(c => c.Id == editingComponent.Id);
+
+        if (component == null)
+            return;
+
+        component.Description = editingComponent.Description;
+        component.Manufacturer = editingComponent.Manufacturer;
+        component.ManufacturerPartNumber =
+            editingComponent.ManufacturerPartNumber;
+        component.SupplierPartNumber =
+            editingComponent.SupplierPartNumber;
+        component.Cost = editingComponent.Cost;
+        component.Notes = editingComponent.Notes;
+
+        Db.SaveChanges();
+
+        showComponentModal = false;
+
+        statusMessage = "Component updated.";
+
+        availableComponents = Db.Components
+                                .OrderBy(c => c.EngineeringPartNumber)
+                                .ToList();
+
+        LoadComponents();
+    }
+
+    private void CancelComponentEdit()
+    {
+        showComponentModal = false;
+    }
+    
+    private async Task UploadQuotePdf(InputFileChangeEventArgs e, int nodeComponentId)
+    {
+        var file = e.File;
+
+        if (file == null)
+            return;
+
+        if (!file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            statusMessage = "Only PDF quote files are allowed.";
+            return;
+        }
+
+        var uploadsFolder = Path.Combine(
+            Environment.WebRootPath,
+            "uploads",
+            "quotes");
+
+        Directory.CreateDirectory(uploadsFolder);
+
+        var safeFileName =
+            $"{nodeComponentId}_{DateTime.Now:yyyyMMddHHmmss}_{Path.GetFileName(file.Name)}";
+
+        var filePath = Path.Combine(uploadsFolder, safeFileName);
+
+        await using var stream = File.Create(filePath);
+
+        await file.OpenReadStream(10 * 1024 * 1024).CopyToAsync(stream);
+
+        var link = Db.SystemNodeComponents
+                     .FirstOrDefault(x => x.Id == nodeComponentId);
+
+        if (link == null)
+            return;
+
+        link.QuoteDocumentPath = $"/uploads/quotes/{safeFileName}";
+
+        Db.SaveChanges();
+
+        statusMessage = "Quote PDF uploaded.";
+
+        LoadComponents();
+        StateHasChanged();
+    }
+    
+    
+    private void AddExistingComponentFromTab((int ComponentId, int Quantity) data)
+    {
+        selectedExistingComponentId = data.ComponentId;
+        existingComponentQuantity = data.Quantity;
+        AddExistingComponent();
+    }
+
+    private void AddNewComponentFromTab((Component Component, int Quantity) data)
+    {
+        newComponent = data.Component;
+        newComponentQuantity = data.Quantity;
+        AddComponent();
+    }
+}

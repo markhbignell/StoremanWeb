@@ -1,0 +1,36 @@
+﻿@using Storeman.Models
+
+<li>
+    <span class="tree-node @(Node.Id == SelectedNodeId ? "selected-node" : "")"
+          @onclick="() => SelectNode(Node.Id)">
+        @Node.Name
+    </span>
+
+    @if (Node.Children.Any())
+    {
+        <ul>
+            @foreach (var child in Node.Children)
+            {
+                <SystemTreeNode Node="child"
+                                SelectedNodeId="SelectedNodeId"
+                                OnNodeSelected="OnNodeSelected" />
+            }
+        </ul>
+    }
+</li>
+
+@code {
+    [Parameter]
+    public SystemNode Node { get; set; } = null!;
+
+    [Parameter]
+    public int SelectedNodeId { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnNodeSelected { get; set; }
+
+    private async Task SelectNode(int nodeId)
+    {
+        await OnNodeSelected.InvokeAsync(nodeId);
+    }
+}
