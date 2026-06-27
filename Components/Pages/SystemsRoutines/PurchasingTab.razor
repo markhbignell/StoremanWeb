@@ -1,5 +1,6 @@
 ﻿@using Storeman.Models
 @using Microsoft.EntityFrameworkCore
+@using Storeman.Helpers
 
 @inject Storeman.Data.ApplicationDbContext Db
 
@@ -79,6 +80,7 @@
             <th>Requested</th>
             <th>Requested By</th>
             <th>Status</th>
+            <th>Purchase Order</th>
         </tr>
     </thead>
 
@@ -90,13 +92,38 @@
 
                 <td>@quote.Supplier?.CompanyName</td>
 
-                <td>
-                    @quote.QuoteRequestedDate.ToShortDateString()
-                </td>
+                <td>@quote.QuoteRequestedDate.ToShortDateString()</td>
 
                 <td>@quote.RequestedBy</td>
 
                 <td>@quote.Status</td>
+
+                <td>
+
+                    @if (quote.PurchaseOrderRaised)
+                    {
+                        <strong>@quote.PurchaseOrderNumber</strong>
+
+                        @if (!string.IsNullOrWhiteSpace(quote.PurchaseOrderPath))
+                        {
+                            <br />
+
+                            <a class="btn btn-sm btn-outline-primary mt-1"
+                               href="@quote.PurchaseOrderPath"
+                               target="_blank">
+                                Open PO
+                            </a>
+                        }
+                    }
+                    else
+                    {
+                        <button class="btn btn-sm btn-success"
+                                @onclick="() => RaisePurchaseOrder(quote.Id)">
+                            Raise PO
+                        </button>
+                    }
+
+                </td>
 
             </tr>
         }
@@ -133,6 +160,7 @@
     {
         supplierQuotes = Db.SupplierQuotes
                            .Include(q => q.Supplier)
+                           .OrderByDescending(q => q.QuoteRequestedDate)
                            .ToList();
     }
 
@@ -141,9 +169,15 @@
         if (selectedSupplierId == 0)
             return;
 
-        newQuote.SupplierId = selectedSupplierId;
+        var quote = new SupplierQuote
+        {
+            SupplierId = selectedSupplierId,
+            QuoteRequestedDate = newQuote.QuoteRequestedDate,
+            RequestedBy = newQuote.RequestedBy,
+            Status = "Requested"
+        };
 
-        Db.SupplierQuotes.Add(newQuote);
+        Db.SupplierQuotes.Add(quote);
         Db.SaveChanges();
 
         newQuote = new SupplierQuote
@@ -152,6 +186,77 @@
         };
 
         selectedSupplierId = 0;
+
+        LoadQuotes();
+    }
+    private string GeneratePurchaseOrderNumber()
+    {
+        var year = DateTime.Now.Year;
+
+        var lastPo = Db.SupplierQuotes
+            .Where(q => q.PurchaseOrderNumber.StartsWith($"PO-{year}-"))
+            .OrderByDescending(q => q.Id)
+            .Select(q => q.PurchaseOrderNumber)
+            .FirstOrDefault();
+
+        var nextNumber = 1;
+
+        if (!string.IsNullOrWhiteSpace(lastPo))
+        {
+            var parts = lastPo.Split('-');
+
+            if (parts.Length == 3 &&
+                int.TryParse(parts[2], out var lastNumber))
+            {
+                nextNumber = lastNumber + 1;
+            }
+        }
+
+        return $"PO-{year}-{nextNumber:D4}";
+    }
+
+    private string GeneratePurchaseOrderFileName(
+        string poNumber,
+        string supplierName)
+    {
+        return $"{poNumber}_{MakeSafeFileName(supplierName)}.pdf";
+    }
+
+    private string MakeSafeFileName(string value)
+    {
+        foreach (var c in Path.GetInvalidFileNameChars())
+        {
+            value = value.Replace(c, '_');
+        }
+
+        return value.Trim().Replace(" ", "_");
+    }
+    private void RaisePurchaseOrder(int quoteId)
+    {
+        var quote = Db.SupplierQuotes
+            .Include(q => q.Supplier)
+            .FirstOrDefault(q => q.Id == quoteId);
+
+        if (quote == null)
+            return;
+
+        if (quote.PurchaseOrderRaised)
+            return;
+
+        var poNumber = GeneratePurchaseOrderNumber();
+
+        var supplierName = quote.Supplier?.CompanyName ?? "Supplier";
+
+        var fileName = GeneratePurchaseOrderFileName(poNumber, supplierName);
+
+        quote.PurchaseOrderRaised = true;
+        quote.PurchaseOrderDate = DateTime.Today;
+        quote.PurchaseOrderNumber = poNumber;
+        quote.PurchaseOrderPath =
+            $"/{UploadFolders.PurchaseOrders}/{fileName}";
+        quote.Status = "Purchase Order Raised";
+
+        Db.SaveChanges();
 
         LoadQuotes();
     }

@@ -435,6 +435,20 @@ namespace Storeman.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("PurchaseOrderDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PurchaseOrderNumber")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PurchaseOrderPath")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("PurchaseOrderRaised")
+                        .HasColumnType("bit");
+
                     b.Property<string>("QuotePdfPath")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
