@@ -167,7 +167,7 @@
                     <hr />
 
                     <h6>Component Image</h6>
-
+                    
                     @if (!string.IsNullOrWhiteSpace(selectedComponent.ImagePath))
                     {
                         <img src="@selectedComponent.ImagePath"
@@ -199,7 +199,7 @@
                             Upload Image
                         </label>
 
-                        <InputFile OnChange="UploadImage" />
+                        <InputFile OnChange="UploadImage" accept=".jpg,.jpeg,.png" />
 
                     </div>
                 }
@@ -278,8 +278,19 @@
 
         Directory.CreateDirectory(uploadsFolder);
 
+        var extension = Path.GetExtension(file.Name).ToLowerInvariant();
+
+        if (extension != ".jpg" &&
+            extension != ".jpeg" &&
+            extension != ".png")
+        {
+            return;
+        }
+
         var safeFileName =
-            $"{selectedComponent.Id}_{DateTime.Now:yyyyMMddHHmmss}_{Path.GetFileName(file.Name)}";
+            $"{MakeSafeFileName(selectedComponent.EngineeringPartNumber)}_" +
+            $"{MakeSafeFileName(selectedComponent.Description)}" +
+            extension;
 
         var filePath = Path.Combine(uploadsFolder, safeFileName);
 
@@ -322,5 +333,14 @@
         selectedComponent = component;
 
         StateHasChanged();
+    }
+    private string MakeSafeFileName(string value)
+    {
+        foreach (var c in Path.GetInvalidFileNameChars())
+        {
+            value = value.Replace(c, '_');
+        }
+
+        return value.Trim().Replace(" ", "_");
     }
 }

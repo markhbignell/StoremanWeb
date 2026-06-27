@@ -20,8 +20,7 @@
         public string ManufacturerPartNumber { get; set; } = string.Empty;
         public string SupplierPartNumber { get; set; } = string.Empty;
         public string Notes { get; set; } = string.Empty;
-        public ICollection<SystemNodeComponent> SystemNodeComponents { get; set; }
-    = new List<SystemNodeComponent>();
+        public ICollection<SystemNodeComponent> SystemNodeComponents { get; set; } = [];
         public string ProductSpecPath { get; set; } = string.Empty;
 
         public string CadFilePath { get; set; } = string.Empty;
