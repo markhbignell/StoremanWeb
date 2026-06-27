@@ -23,20 +23,47 @@
         <AuthorizeView>
 
             <Authorized>
-                <div>
+
+                <span class="me-3">
                     User: @context.User.Identity?.Name
-                </div>
+                </span>
+
+                <form action="/Account/Logout"
+                      method="post"
+                      class="d-inline">
+
+                    <AntiforgeryToken />
+
+                    <input type="hidden"
+                           name="returnUrl"
+                           value="~/" />
+
+                    <button type="submit"
+                            class="btn btn-outline-secondary btn-sm">
+                        Sign Out
+                    </button>
+
+                </form>
+
             </Authorized>
 
             <NotAuthorized>
-                <div>
-                    Not signed in
-                </div>
+
+                <a href="/Account/Login"
+                   class="btn btn-outline-primary btn-sm me-2">
+                    Sign In
+                </a>
+
+                <a href="/Account/Register"
+                   class="btn btn-primary btn-sm">
+                    Register
+                </a>
+
             </NotAuthorized>
 
         </AuthorizeView>
 
-        <div>
+        <div class="mt-2">
             Version: 1.0.0
         </div>
 
