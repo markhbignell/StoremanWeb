@@ -1,5 +1,6 @@
 ﻿@using Storeman.Models
 @using Microsoft.AspNetCore.Components.Forms
+@using Storeman.Helpers
 
 @inject Storeman.Data.ApplicationDbContext Db
 @inject IWebHostEnvironment Environment
@@ -97,13 +98,13 @@
 
     private async Task UploadDatasheet(InputFileChangeEventArgs e, int componentId)
     {
-        await UploadComponentFile(e, componentId, "datasheets",
+        await UploadComponentFile(e, componentId, UploadFolders.Datasheets,
             (component, path) => component.DatasheetPath = path);
     }
 
     private async Task UploadProductSpec(InputFileChangeEventArgs e, int componentId)
     {
-        await UploadComponentFile(e, componentId, "product-specs",
+        await UploadComponentFile(e, componentId, UploadFolders.ProductSpecs,
             (component, path) => component.ProductSpecPath = path);
     }
 
@@ -121,10 +122,7 @@
             return;
         }
 
-        await UploadComponentFile(
-            e,
-            componentId,
-            "cad",
+        await UploadComponentFile(e, componentId, UploadFolders.CadFiles,
             (component, path) => component.CadFilePath = path);
     }
 
@@ -139,10 +137,7 @@
         if (file == null)
             return;
 
-        var uploadsFolder = Path.Combine(
-            Environment.WebRootPath,
-            "uploads",
-            folderName);
+        var uploadsFolder = Path.Combine(Environment.WebRootPath, folderName);
 
         Directory.CreateDirectory(uploadsFolder);
 
@@ -160,16 +155,11 @@
         if (component == null)
             return;
 
-        var webPath = $"/uploads/{folderName}/{safeFileName}";
+        var webPath = $"/{folderName}/{safeFileName}";
 
         setPath(component, webPath);
 
         Db.SaveChanges();
     }
-
-
-
-
-
 
 }
